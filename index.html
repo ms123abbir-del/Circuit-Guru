@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Circuit Solver</title>
+<style>
+:root{--bg:#eef3f6;--card:#fff;--ink:#12303f;--mut:#5b7480;--ac:#0f7c8a;--cu:#b4561f;--ln:#cfdce3;--ok:#1b7f4b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1b22;--card:#17262f;--ink:#e3eef3;--mut:#8fa8b4;--ac:#46c2d1;--cu:#f09a62;--ln:#2a3f4b;--ok:#55d08c}}
+:root[data-theme="dark"]{--bg:#0f1b22;--card:#17262f;--ink:#e3eef3;--mut:#8fa8b4;--ac:#46c2d1;--cu:#f09a62;--ln:#2a3f4b;--ok:#55d08c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:auto;padding:14px}
+h1{font-size:1.5rem;margin:.2em 0}h2{font-size:1.1rem;margin:0 0 .4em}
+.s{color:var(--mut);margin:0 0 10px;font-size:.92rem}
+button,select,input{font:inherit;color:var(--ink)}
+.b,.tabs button{background:var(--card);border:1.5px solid var(--ln);border-radius:8px;padding:5px 12px;cursor:pointer}
+.tabs{display:flex;gap:8px;margin:10px 0}
+.on,.b.on{background:var(--ac)!important;border-color:var(--ac)!important;color:#fff!important;font-weight:600}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:14px;margin-bottom:14px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+input,select{background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:3px 6px;min-width:0}
+#ed input{width:84px}#ed{min-height:36px;margin-top:8px}
+:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+#cv{width:100%;touch-action:none;background:var(--bg);border:1px solid var(--ln);border-radius:8px;cursor:crosshair;display:block}
+svg text{fill:var(--ink);font-family:inherit}
+.eq{overflow-x:auto;white-space:nowrap;padding:3px 8px;border-left:3px solid var(--ac);margin:4px 0;background:var(--bg)}.eq.c{border-color:var(--cu)}
+table{border-collapse:collapse;width:100%;font-size:.92rem}td,th{border-bottom:1px solid var(--ln);padding:4px 6px;text-align:left}
+.wrap{overflow-x:auto}.ok{color:var(--ok);font-weight:600}.err{color:#c0392b;font-weight:600}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:700px){.g2{grid-template-columns:1fr}}
+.f{display:flex;gap:8px;flex-wrap:wrap}.f label{flex:1;min-width:70px}.f input{width:100%}
+</style></head><body><main>
+<h1>Circuit Solver</h1>
+<p class="s">Draw a circuit, set the values, and get a step-by-step solution using Kirchhoff's laws and mesh analysis.</p>
+<div class="tabs"><button id="t1" class="on">Circuit solver</button><button id="t2">Wheatstone &amp; meter bridge</button></div>
+
+<section id="p1">
+<div class="card">
+<div class="bar" id="tb"></div>
+<div class="bar"><span class="s" style="margin:0">Examples:</span>
+<button class="b" data-pr="0">Two-loop</button><button class="b" data-pr="1">Wheatstone bridge</button><button class="b" data-pr="2">Bulbs &amp; switch</button><button class="b" id="clr">Clear all</button></div>
+<svg id="cv" viewBox="0 0 560 400"><defs><pattern id="gp" x="-20" y="-20" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="20" cy="20" r="1.6" fill="var(--mut)" opacity=".5"/></pattern></defs>
+<rect width="560" height="400" fill="url(#gp)"/><g id="ly"></g><line id="pv" stroke="var(--cu)" stroke-width="2" stroke-dasharray="5 4" visibility="hidden"/></svg>
+<div id="ed"></div>
+<p class="s" style="margin:6px 0 0">Pick a tool, then drag from one grid dot to another. A cell's long plate (+) sits at the end where you release. Wires and closed switches join dots into one node.</p>
+</div>
+<div class="g2"><div class="card"><h2>Results</h2><div id="res"></div></div><div class="card"><h2>Quick facts</h2><div id="facts" class="s"></div></div></div>
+<div class="card"><h2>Equivalent resistance</h2><p class="s">Pick any two nodes (terminals) of the circuit you drew. All cells are treated as switched off: only their internal resistance stays (an ideal cell becomes a plain wire).</p><div class="bar"><span>Between</span><select id="qa"></select><span>and</span><select id="qb"></select></div><div id="qo"></div></div><div id="steps"></div>
+</section>
+
+<section id="p2" hidden>
+<div class="card"><h2>Wheatstone bridge</h2>
+<p class="s">Balance condition: P/Q = R/S, i.e. P·S = Q·R. Then the galvanometer current is zero.</p>
+<div class="g2"><div>
+<div class="f"><label>P (Ω)<input id="wp" type="number" value="10"></label><label>Q (Ω)<input id="wq" type="number" value="20"></label><label>R (Ω)<input id="wr" type="number" value="30"></label><label>S (Ω)<input id="ws" type="number" value="60"></label></div>
+<p>Unknown resistance: <select id="wu"><option value="">None (check balance)</option><option>P</option><option>Q</option><option>R</option><option>S</option></select></p>
+<button class="b on" id="wl">Open this bridge in the solver</button></div>
+<div id="wout"></div></div></div>
+<div class="card"><h2>Meter bridge</h2>
+<p class="s">Wire length 100 cm. Known resistance R on one side, unknown X on the other. If the balance point is l cm from the left end, X/R = l/(100−l).</p>
+<div class="f"><label>Known R (Ω)<input id="mr" type="number" value="10"></label><label>Balance length l (cm)<input id="ml" type="number" value="40"></label></div>
+<div id="mout"></div></div>
+</section>
+</main>
+<script>
+const S=40,LT='ABCDEFGHIJKLMNOPQRSTUVWXYZ',sub='₀₁₂₃₄₅₆₇₈₉',$=id=>document.getElementById(id);
+const f=x=>Math.abs(x)<1e-9?'0':String(parseFloat(x.toPrecision(4))).replace('-','−');
+const sb=n=>String(n).replace(/\d/g,d=>sub[d]),I=i=>'I'+sb(i+1),lab=k=>'i'+sb(k+1);
+let comps=[],tool='select',selI=-1,cnt={},st=null,cur={},bi={},NET=null,lblMap={},FD=k=>k;
+const NM={R:'R',B:'B',E:'E',S:'S',W:'W'},TL=[['select','Select'],['R','Resistor'],['B','Bulb'],['E','Cell'],['S','Switch'],['W','Wire']];
+const mk=(t,x1,y1,x2,y2,v,r)=>({t,x1,y1,x2,y2,v:v??({R:10,B:6,E:12})[t]??0,r:r||0,on:true,n:NM[t]+(cnt[t]=(cnt[t]||0)+1)});
+const PRE=[
+[['E',2,8,2,5,12],['R',2,5,2,2,4],['R',7,2,7,8,3],['E',12,8,12,5,6],['R',12,5,12,2,2],['W',2,2,7,2],['W',7,2,12,2],['W',2,8,7,8],['W',7,8,12,8]],
+[['R',3,5,7,2,10],['R',7,2,12,5,20],['R',3,5,7,7,30],['R',7,7,12,5,60],['R',7,2,7,7,50],['W',3,5,3,9],['E',3,9,12,9,10,.5],['W',12,9,12,5]],
+[['E',2,8,2,2,9],['R',2,2,6,2,2],['S',6,2,10,2],['W',10,2,13,2],['B',10,2,10,8,3],['B',13,2,13,8,6],['W',2,8,10,8],['W',10,8,13,8]]];
+function load(k){cnt={};comps=PRE[k].map(r=>mk(...r));selI=-1;panel();update()}
+$('tb').innerHTML=TL.map(t=>`<button class="b${t[0]=='select'?' on':''}" data-t="${t[0]}">${t[1]}</button>`).join('');
+$('tb').onclick=e=>{const t=e.target.dataset.t;if(!t)return;tool=t;[...$('tb').children].forEach(b=>b.classList.toggle('on',b.dataset.t==t))};
+document.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>load(+b.dataset.pr));
+$('clr').onclick=()=>{comps=[];cnt={};selI=-1;panel();update()};
+const cv=$('cv'),pt=e=>{const r=cv.getBoundingClientRect();return[Math.min(14,Math.max(0,Math.round((e.clientX-r.left)/r.width*560/S))),Math.min(10,Math.max(0,Math.round((e.clientY-r.top)/r.height*400/S)))]};
+cv.onpointerdown=e=>{if(tool=='select'){const i=e.target.dataset.i;selI=i===undefined?-1:+i;panel();render();return}
+st=pt(e);cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!st)return;const p=pt(e),l=$('pv');l.setAttribute('x1',st[0]*S);l.setAttribute('y1',st[1]*S);l.setAttribute('x2',p[0]*S);l.setAttribute('y2',p[1]*S);l.setAttribute('visibility','visible')};
+cv.onpointerup=e=>{if(!st)return;const p=pt(e);$('pv').setAttribute('visibility','hidden');
+if(p[0]!=st[0]||p[1]!=st[1]){comps.push(mk(tool,st[0],st[1],p[0],p[1]));selI=comps.length-1;panel();update()}st=null};
+function panel(){const c=comps[selI],e=$('ed');
+if(!c){e.innerHTML='<span class="s">Nothing selected. Use Select, then click an element to edit its value.</span>';return}
+let h=`<b>${c.n}</b> `;
+if(c.t=='R'||c.t=='B')h+=`Resistance <input id="v" type="number" step="any" value="${c.v}"> Ω `;
+if(c.t=='E')h+=`EMF <input id="v" type="number" step="any" value="${c.v}"> V, internal r <input id="r" type="number" step="any" value="${c.r}"> Ω <button class="b" id="rv">Reverse</button> `;
+if(c.t=='S')h+=`<button class="b" id="tg">${c.on?'Open the switch':'Close the switch'}</button> `;
+e.innerHTML=h+'<button class="b" id="dl">Delete</button>';
+if($('v'))$('v').oninput=x=>{c.v=+x.target.value;update()};
+if($('r'))$('r').oninput=x=>{c.r=+x.target.value;update()};
+if($('rv'))$('rv').onclick=()=>{[c.x1,c.y1,c.x2,c.y2]=[c.x2,c.y2,c.x1,c.y1];update()};
+if($('tg'))$('tg').onclick=()=>{c.on=!c.on;panel();update()};
+$('dl').onclick=()=>{comps.splice(selI,1);selI=-1;panel();update()}}
+function gauss(A,B){const n=B.length;A=A.map((r,i)=>[...r,B[i]]);
+for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;
+if(Math.abs(A[p][c])<1e-12)return null;[A[c],A[p]]=[A[p],A[c]];
+for(let r=0;r<n;r++)if(r!=c){const k=A[r][c]/A[c][c];for(let j=c;j<=n;j++)A[r][j]-=k*A[c][j]}}
+return A.map((r,i)=>r[n]/r[i])}
+function terms(cs,nm){let s='';cs.forEach((c,i)=>{if(Math.abs(c)<1e-12)return;const a=Math.abs(c),t=(a==1?'':f(a))+nm(i);s+=s?(c<0?' − ':' + ')+t:(c<0?'−':'')+t});return s||'0'}
+function fail(m){NET=null;req();$('res').innerHTML=`<p class="${m.startsWith('Add')?'s':'err'}">${m}</p>`;$('steps').innerHTML='';$('facts').innerHTML='';cur={};lblMap={};render()}
+function update(){
+const par={},K=(x,y)=>x+','+y,fd=k=>{if(par[k]===undefined)par[k]=k;return par[k]===k?k:(par[k]=fd(par[k]))};FD=fd;
+comps.forEach(c=>{if(c.t=='W'||(c.t=='S'&&c.on))par[fd(K(c.x1,c.y1))]=fd(K(c.x2,c.y2))});
+const bl=[];let err='';
+comps.forEach((c,i)=>{if(!'RBE'.includes(c.t))return;const a=fd(K(c.x1,c.y1)),b=fd(K(c.x2,c.y2)),E=c.t=='E',R=E?c.r:c.v;
+if(E?!(R>=0):!(R>0))err=`${c.n}: resistance must be greater than 0 Ω.`;
+if(a==b){if(E)err=`${c.n} is short-circuited by a wire.`;return}
+bl.push({id:i,a,b,R,E:E?c.v:0,nm:c.n})});
+if(err)return fail(err);
+if(!bl.length)return fail('Add a cell and some resistors or bulbs to begin.');
+const used=[...new Set(bl.flatMap(b=>[b.a,b.b]))],n=used.length,m=bl.length,nl=k=>LT[k]||'N'+k;
+const g=bl.map(b=>({...b,a:used.indexOf(b.a),b:used.indexOf(b.b)}));
+const pr={0:null},q=[0],tree=new Set();
+while(q.length){const u=q.shift();g.forEach((b,i)=>[[b.a,b.b],[b.b,b.a]].forEach(([x,y])=>{if(x==u&&!(y in pr)){pr[y]=1;tree.add(i);q.push(y)}}))}
+if(Object.keys(pr).length<n)return fail('The circuit is not connected. Join all parts with wires.');NET={g,n,nl};req();
+const path=(s,t)=>{const p={[s]:null},qq=[s];while(qq.length){const u=qq.shift();if(u==t)break;g.forEach((b,i)=>{if(!tree.has(i))return;[[b.a,b.b,1],[b.b,b.a,-1]].forEach(([x,y,sg])=>{if(x==u&&!(y in p)){p[y]=[u,i,sg];qq.push(y)}})})}
+const o=[];let c=t;while(p[c]){o.unshift([p[c][1],p[c][2]]);c=p[c][0]}return o};
+const loops=[];g.forEach((b,i)=>{if(tree.has(i))return;const v=Array(m).fill(0);v[i]=1;path(b.b,b.a).forEach(([e,s])=>v[e]=s);loops.push(v)});
+const A=[],B=[],kc=[],kv=[];
+for(let k=0;k<n-1;k++){const r=g.map(b=>(b.a==k?1:0)-(b.b==k?1:0));A.push(r);B.push(0);kc.push(`<div class="eq">Node ${nl(k)}: ${terms(r,I)} = 0</div>`)}
+loops.forEach((v,k)=>{const r=v.map((s,i)=>s*g[i].R),rhs=v.reduce((a,s,i)=>a+s*g[i].E,0);A.push(r);B.push(rhs);kv.push(`<div class="eq c">Loop ${k+1}: ${terms(r,I)} = ${f(rhs)}</div>`)});
+const sol=gauss(A,B);if(!sol)return fail('This circuit cannot be solved (for example, ideal cells in a loop with no resistance).');
+const Z=loops.map(u=>loops.map(v=>u.reduce((a,s,i)=>a+s*v[i]*g[i].R,0))),V=loops.map(u=>u.reduce((a,s,i)=>a+s*g[i].E,0)),mi=loops.length?gauss(Z,V):[];
+const pot=Array(n).fill(null);pot[0]=0;for(let t=0;t<n;t++)g.forEach((b,i)=>{if(pot[b.a]!==null&&pot[b.b]===null)pot[b.b]=pot[b.a]+b.E-b.R*sol[i];if(pot[b.b]!==null&&pot[b.a]===null)pot[b.a]=pot[b.b]-b.E+b.R*sol[i]});
+const pd=sol.reduce((a,x,i)=>a+x*x*g[i].R,0),ps=sol.reduce((a,x,i)=>a+x*g[i].E,0);
+cur={};bi={};g.forEach((b,i)=>{cur[b.id]=sol[i];bi[b.id]=i});lblMap={};used.forEach((r,k)=>lblMap[r]=nl(k));
+$('res').innerHTML=`<div class="wrap"><table><tr><th>Element</th><th>Current</th><th>Voltage</th><th>Power</th></tr>`+g.map((b,i)=>{const cell=comps[b.id].t=='E';return`<tr><td><b>${I(i)}</b> = ${b.nm} (${nl(b.a)}→${nl(b.b)})</td><td><b>${f(sol[i])} A</b></td><td>${f(cell?b.E-sol[i]*b.R:sol[i]*b.R)} V</td><td>${f(cell?b.E*sol[i]:sol[i]**2*b.R)} W${cell?' supplied':''}</td></tr>`}).join('')+`</table></div>
+<p class="s">I₁, I₂… are assumed to flow in the direction you drew each element (hollow grey arrow, first dot → second dot). The orange arrow shows the actual direction; a negative value means the current really flows the other way.</p>
+<p class="ok">Energy check: supplied ${f(ps)} W = dissipated ${f(pd)} W ✓</p>`;
+$('facts').innerHTML=`${n} nodes, ${m} branches, ${loops.length} independent loops.<br>Potentials (${nl(0)} = 0): ${pot.map((p,k)=>nl(k)+' = '+f(p)+' V').join(', ')}.`;
+$('steps').innerHTML=`<div class="card"><h2>Method 1: Kirchhoff's laws</h2>
+<p>The circuit has ${n} nodes, ${m} branches and ${loops.length} independent loops, so we need ${m} equations for the ${m} unknown currents (${n-1} from KCL and ${loops.length} from KVL). Each current ${I(0)}, ${I(1)}… is taken positive in the listed direction.</p>
+<p><b>Step 1 — Current law (KCL):</b> the currents leaving a node add up to zero.</p>${kc.join('')||'<p class="s">Only one node, so no KCL equation is needed.</p>'}
+<p><b>Step 2 — Voltage law (KVL):</b> around a loop, ΣIR = Σemf (a branch counts + when it agrees with the loop direction, − when it opposes it).</p>${kv.join('')||'<p class="s">No loops.</p>'}
+<p><b>Step 3 — Solve</b> the equations together:</p>${sol.map((x,i)=>`<div class="eq">${I(i)} (${g[i].nm}) = ${f(x)} A</div>`).join('')}</div>
+<div class="card"><h2>Method 2: Mesh analysis</h2>${loops.length?`
+<p><b>Step 1 — Choose meshes:</b> ${loops.length} independent meshes, each with a loop current ${loops.map((_,k)=>lab(k)).join(', ')}.</p>
+${loops.map((v,k)=>`<div class="eq">Mesh ${k+1} passes through: ${v.map((s,i)=>s?g[i].nm:'').filter(Boolean).join(', ')}</div>`).join('')}
+<p><b>Step 2 — Mesh equations:</b> (total resistance of the mesh × its own current) − (shared resistance × neighbouring current) = total emf in the mesh.</p>
+${Z.map((r,k)=>`<div class="eq c">${terms(r,lab)} = ${f(V[k])}</div>`).join('')}
+<p><b>Step 3 — Solve</b> for the loop currents:</p>${mi.map((x,k)=>`<div class="eq">${lab(k)} = ${f(x)} A</div>`).join('')}
+<p><b>Step 4 — Branch currents:</b> add the mesh currents passing through each branch.</p>
+${g.map((b,i)=>`<div class="eq">${I(i)} (${b.nm}) = ${terms(loops.map(v=>v[i]),lab)} = ${f(sol[i])} A</div>`).join('')}`:'<p class="s">There are no closed loops in this circuit, so there are no meshes.</p>'}</div>`;
+render()}
+function req(){const a=$('qa'),b=$('qb'),o=$('qo');if(!NET){a.innerHTML=b.innerHTML='';o.innerHTML='<p class="s">Draw a connected circuit to pick two terminals.</p>';return}const{g,n,nl}=NET;if(a.options.length!=n){const op=[...Array(n)].map((_,k)=>`<option value="${k}">${nl(k)}</option>`).join('');a.innerHTML=b.innerHTML=op;a.value=0;b.value=n-1}const x=+a.value,y=+b.value;if(x==y){o.innerHTML='<p class="s">Choose two different terminals.</p>';return}const p=[...Array(n).keys()],fp=k=>p[k]==k?k:(p[k]=fp(p[k]));g.forEach(e=>{if(e.R==0)p[fp(e.a)]=fp(e.b)});const rt=[...new Set(p.map((_,k)=>fp(k)))],ix=k=>rt.indexOf(fp(k)),m=rt.length,X=ix(x),Y=ix(y);if(X==Y){o.innerHTML='<p class="ok">These terminals are joined by zero resistance, so R<sub>eq</sub> = 0 Ω.</p>';return}const Gm=rt.map(()=>Array(m).fill(0));g.forEach(e=>{if(e.R==0)return;const u=ix(e.a),v=ix(e.b);if(u==v)return;const c=1/e.R;Gm[u][u]+=c;Gm[v][v]+=c;Gm[u][v]-=c;Gm[v][u]-=c});const kp=[...Array(m).keys()].filter(k=>k!=Y),A=kp.map(i=>kp.map(j=>Gm[i][j])),B=kp.map(i=>i==X?1:0),V=gauss(A,B),nm=k=>'V'+nl(p.findIndex((_,t)=>ix(t)==k));if(!V){o.innerHTML='<p class="err">Cannot be calculated for these terminals.</p>';return}const R=V[kp.indexOf(X)];o.innerHTML=`<p class="ok" style="font-size:1.1rem">R<sub>eq</sub> between ${nl(x)} and ${nl(y)} = ${f(R)} Ω</p><p><b>Step 1:</b> switch off every cell (replace it by its internal resistance; an ideal cell becomes a wire).</p><p><b>Step 2:</b> send 1 A into node ${nl(x)} and take it out at node ${nl(y)}, with ${nm(Y)} = 0. Then R<sub>eq</sub> = V<sub>${nl(x)}</sub> / 1 A.</p><p><b>Step 3:</b> write KCL at each remaining node (conductance G = 1/R in siemens):</p>${A.map((r,j)=>`<div class="eq c">${terms(r,t=>nm(kp[t]))} = ${f(B[j])}</div>`).join('')}<p><b>Step 4:</b> solve:</p>${V.map((v,j)=>`<div class="eq">${nm(kp[j])} = ${f(v)} V</div>`).join('')}<p class="s">So R<sub>eq</sub> = (${f(R)} V) / (1 A) = ${f(R)} Ω.</p>`}
+function shape(c,col,gl){const st=`stroke="${col}" stroke-width="2.5" fill="var(--card)"`;
+if(c.t=='R')return`<rect x="-16" y="-7" width="32" height="14" ${st}/>`;
+if(c.t=='B')return`<circle r="12" ${st}/><circle r="11" fill="#ffc400" opacity="${gl}"/><path d="M-8.5-8.5L8.5 8.5M-8.5 8.5L8.5-8.5" stroke="${col}" stroke-width="2"/>`;
+if(c.t=='E')return`<rect x="-10" y="-14" width="20" height="28" fill="var(--card)"/><path d="M6-13V13" stroke="${col}" stroke-width="3.5"/><path d="M-5-7V7" stroke="${col}" stroke-width="3.5"/><text x="11" y="-8" font-size="13" style="fill:${col}">+</text>`;
+return`<rect x="-14" y="-6" width="28" height="12" fill="var(--card)"/>`+(c.on?`<path d="M-14 0H14" stroke="${col}" stroke-width="2.5"/>`:`<path d="M-14 0L10-12" stroke="${col}" stroke-width="2.5"/>`)+`<circle cx="-14" r="3" fill="${col}"/><circle cx="14" r="3" fill="${col}"/>`}
+function render(){let s='';const pw=comps.map((c,i)=>c.t=='B'&&cur[i]!==undefined?cur[i]**2*c.v:0),mx=Math.max(...pw,1e-12),pts={};
+comps.forEach((c,i)=>{const x1=c.x1*S,y1=c.y1*S,x2=c.x2*S,y2=c.y2*S,mxp=(x1+x2)/2,myp=(y1+y2)/2,len=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/len,uy=(y2-y1)/len,sel=i==selI,col=sel?'var(--cu)':'var(--ac)';
+pts[c.x1+','+c.y1]=1;pts[c.x2+','+c.y2]=1;
+s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="2.5"/>`;
+if(c.t!='W'){{const ax=x1+ux*10,ay=y1+uy*10;s+=`<polygon points="${ax+ux*6},${ay+uy*6} ${ax-ux*4-uy*4},${ay-uy*4+ux*4} ${ax-ux*4+uy*4},${ay-uy*4-ux*4}" fill="none" stroke="var(--mut)" stroke-width="1.5"/>`}s+=`<g transform="translate(${mxp} ${myp}) rotate(${Math.atan2(uy,ux)*180/Math.PI})">${shape(c,col,pw[i]>1e-9?.25+.75*pw[i]/mx:0)}</g>`;
+let nx=-uy,ny=ux;if(ny>1e-6||(Math.abs(ny)<1e-6&&nx<0)){nx=-nx;ny=-ny}
+const an=Math.abs(nx)<.5?'middle':(nx>0?'start':'end'),d=an=='middle'?26:22,tx=mxp+nx*d,ty=myp+ny*d,v=c.t=='E'?f(c.v)+' V':c.t=='S'?(c.on?'closed':'open'):f(c.v)+' Ω',I0=cur[i];
+s+=`<text text-anchor="${an}" font-size="13"><tspan x="${tx}" y="${ty}">${c.n} · ${v}</tspan>${I0!==undefined?`<tspan x="${tx}" dy="15" style="fill:var(--cu)" font-weight="700">${I(bi[i])} = ${f(I0)} A</tspan>`:''}</text>`;
+if(I0!==undefined&&Math.abs(I0)>1e-9){const sg=I0<0?-1:1,px=x1+ux*len*.8,py=y1+uy*len*.8,wx=ux*sg,wy=uy*sg;s+=`<polygon points="${px+wx*6},${py+wy*6} ${px-wx*4-wy*4},${py-wy*4+wx*4} ${px-wx*4+wy*4},${py-wy*4-wx*4}" fill="var(--cu)"/>`}}
+s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="20" data-i="${i}" style="cursor:pointer"/>`});
+Object.keys(pts).forEach(k=>{const[x,y]=k.split(',').map(Number),l=lblMap[FD(k)];s+=`<circle cx="${x*S}" cy="${y*S}" r="4" fill="var(--ink)"/>`+(l?`<text x="${x*S+7}" y="${y*S-7}" font-size="12" font-weight="700" style="fill:var(--ac)">${l}</text>`:'')});
+$('ly').innerHTML=s}
+// Wheatstone
+function wh(){const v={P:+$('wp').value,Q:+$('wq').value,R:+$('wr').value,S:+$('ws').value},u=$('wu').value;let h='';
+if(u){const o={P:v.Q*v.R/v.S,Q:v.P*v.S/v.R,R:v.P*v.S/v.Q,S:v.Q*v.R/v.P}[u];
+h=`<div class="eq">P/Q = R/S ⇒ ${u} = ${{P:'Q·R/S',Q:'P·S/R',R:'P·S/Q',S:'Q·R/P'}[u]}</div><p class="ok">${u} = ${isFinite(o)?f(o)+' Ω':'cannot be found'}</p>`;$('w'+u.toLowerCase()).value=isFinite(o)?+o.toPrecision(5):''}
+else{const l=v.P*v.S,r=v.Q*v.R,bal=Math.abs(l-r)<1e-9*(1+Math.abs(l));
+h=`<div class="eq">P·S = ${f(l)}, Q·R = ${f(r)}</div><p class="${bal?'ok':'err'}">${bal?'Balanced: no current flows through the galvanometer.':'Not balanced: current flows through the galvanometer.'}</p>`}
+$('wout').innerHTML=h;
+const R=+$('mr').value,l=+$('ml').value;
+$('mout').innerHTML=l>0&&l<100?`<div class="eq">X = R·l/(100−l) = ${f(R)} × ${f(l)} / ${f(100-l)}</div><p class="ok">X = ${f(R*l/(100-l))} Ω</p>`:'<p class="err">l must be between 0 and 100.</p>'}
+['wp','wq','wr','ws','wu','mr','ml'].forEach(i=>$(i).addEventListener('input',wh));
+$('wl').onclick=()=>{load(1);['wp','wq','wr','ws'].forEach((id,j)=>comps[j].v=+$(id).value||1);tab(1);update()};
+function tab(i){$('p1').hidden=i!=1;$('p2').hidden=i!=2;$('t1').className=i==1?'on':'';$('t2').className=i==2?'on':''}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+$('qa').onchange=$('qb').onchange=req;load(0);wh();
+</script></body></html>
